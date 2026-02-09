@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador Cristalográfico - Prisma Hexagonal</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.plot.ly/plotly-2.27.0.min.js" charset="utf-8"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/mathjs/12.3.2/math.min.js"></script>
+    <style>
+        * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, sans-serif; }
+        body { margin: 0; padding: 20px; background-color: #f0f2f5; color: #333; }
+        .container { max-width: 1400px; margin: 0 auto; background-color: white; border-radius: 12px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); display: flex; flex-direction: column; overflow: hidden; height: 95vh; }
+        
+        header { background: #2c3e50; color: white; padding: 15px 25px; flex-shrink: 0; }
+        h1 { margin: 0; font-size: 24px; }
+        .subtitle { margin: 5px 0 0; opacity: 0.8; font-size: 14px; }
+        
+        .content-wrapper { display: flex; flex: 1; overflow: hidden; }
+        
+        .controls { width: 340px; padding: 20px; background-color: #f8f9fa; border-right: 1px solid #dee2e6; overflow-y: auto; flex-shrink: 0; }
+        .visualization { flex: 1; position: relative; background: #fff; }
+        
+        .control-group { margin-bottom: 20px; padding-bottom: 15px; border-bottom: 1px solid #e9ecef; }
+        h2 { font-size: 16px; color: #2c3e50; margin-bottom: 15px; border-left: 4px solid #e74c3c; padding-left: 10px; }
+        
+        .input-row { margin-bottom: 10px; }
+        label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 4px; color: #555; }
+        select, input { width: 100%; padding: 8px; border: 1px solid #ced4da; border-radius: 4px; font-size: 14px; }
+        
+        .lattice-inputs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+        .miller-inputs { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+        
+        .btn { width: 100%; padding: 10px; border: none; border-radius: 4px; font-weight: 600; cursor: pointer; transition: 0.2s; margin-top: 5px; }
+        .btn-primary { background-color: #3498db; color: white; }
+        .btn-primary:hover { background-color: #2980b9; }
+        .btn-secondary { background-color: #95a5a6; color: white; margin-top: 10px; }
+        
+        .info-box { background: #e8f6f3; border: 1px solid #d1f2eb; padding: 10px; border-radius: 4px; font-size: 13px; margin-top: 15px; }
+        
+        .checkbox-container { display: flex; align-items: center; margin-top: 10px; }
+        .checkbox-container input { width: auto; margin-right: 8px; }
+
+        .slider-label { display: flex; justify-content: space-between; align-items: center; }
+        #opacity-val { font-family: monospace; font-weight: bold; color: #3498db; }
+    </style>
+</head>
+<body>
+    <a href="index.html" style="position: fixed; top: 15px; left: 15px; z-index: 1000; background: linear-gradient(135deg, #3498db, #2980b9); color: white; padding: 10px 20px; border-radius: 25px; text-decoration: none; font-weight: 600; box-shadow: 0 4px 10px rgba(0,0,0,0.2); transition: all 0.3s ease;">
+        <i class="fas fa-home"></i> Inicio
+    </a>
+
+    <div class="container">
+        <header>
+            <h1>Visualizador Cristalino & Planos</h1>
+            <p class="subtitle">Modo Interactivo: Hover para ver Coordenadas Fraccionarias</p>
+        </header>
+        
+        <div class="content-wrapper">
+            <div class="controls">
+                <div class="control-group">
+                    <h2>1. Sistema Cristalino</h2>
+                    <label>Tipo de Celda:</label>
+                    <select id="crystal-system" onchange="updateSystemUI()">
+                        <option value="cubic">Cúbico (90°)</option>
+                        <option value="tetragonal">Tetragonal (90°)</option>
+                        <option value="orthorhombic">Ortorrómbico (90°)</option>
+                        <option value="hexagonal" selected>Hexagonal (120°)</option>
+                    </select>
+                    
+                    <div style="margin-top: 10px;">
+                        <label>Parámetros de Red (Å):</label>
+                        <div class="lattice-inputs">
+                            <div><label>a</label><input type="number" id="param-a" value="1" step="0.1" min="0.1"></div>
+                            <div><label>b</label><input type="number" id="param-b" value="1" step="0.1" min="0.1" disabled></div>
+                            <div><label>c</label><input type="number" id="param-c" value="1.5" step="0.1" min="0.1" disabled></div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <h2>2. Definir Plano (hkl)</h2>
+                    <div class="miller-inputs">
+                        <div><label>h</label><input type="number" id="h" value="1"></div>
+                        <div><label>k</label><input type="number" id="k" value="1"></div>
+                        <div><label>l</label><input type="number" id="l" value="1"></div>
+                    </div>
+                    <button class="btn btn-primary" onclick="draw()">Actualizar Vista</button>
+                    
+                    <div class="info-box" id="status-msg">
+                        Cargando...
+                    </div>
+                </div>
+
+                <div class="control-group">
+                    <h2>3. Opciones de Vista</h2>
+                    <label>Extensión de Red:</label>
+                    <select id="extension" onchange="draw()">
+                        <option value="0">Solo Celda/Prisma Central</option>
+                        <option value="1">Red Extendida (3x3x3)</option>
+                    </select>
+                    
+                    <div class="checkbox-container">
+                        <input type="checkbox" id="show-atoms" checked onchange="draw()">
+                        <label for="show-atoms">Mostrar Átomos</label>
+                    </div>
+
+                    <div class="checkbox-container">
+                        <input type="checkbox" id="show-prism" checked onchange="draw()">
+                        <label for="show-prism">Mostrar Prisma Hexagonal</label>
+                    </div>
+
+                    <div class="checkbox-container">
+                        <input type="checkbox" id="extend-plane" onchange="draw()">
+                        <label for="extend-plane">Extender Plano</label>
+                    </div>
+
+                    <div id="family-option-container" style="display:none; margin-top:10px;">
+                        <label>Modo de Visualización:</label>
+                        <select id="plane-mode" onchange="draw()">
+                            <option value="single">Un solo plano extendido</option>
+                            <option value="family">Familia de planos paralelos</option>
+                        </select>
+                    </div>
+
+                    <div style="margin-top: 15px;">
+                        <div class="slider-label">
+                            <label>Transparencia Plano:</label>
+                            <span id="opacity-val">0.6</span>
+                        </div>
+                        <input type="range" id="plane-opacity" min="0" max="1" step="0.05" value="0.6" oninput="updateOpacityLabel(); draw();">
+                    </div>
+                    <label style="margin-top:10px">Color del Plano:</label>
+                    <input type="color" id="plane-color" value="#3498db" onchange="draw()" style="height: 40px;">
+                    
+                    <button class="btn btn-secondary" onclick="toggleCamera()">Resetear Cámara</button>
+                </div>
+            </div>
+            
+            <div class="visualization">
+                <div id="plotDiv" style="width:100%; height:100%;"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', () => {
+            updateSystemUI();
+            draw();
+            ['param-a', 'param-b', 'param-c'].forEach(id => {
+                document.getElementById(id).addEventListener('input', syncParams);
+            });
+        });
+
+        function updateOpacityLabel() {
+            document.getElementById('opacity-val').innerText = document.getElementById('plane-opacity').value;
+        }
+
+        function updateSystemUI() {
+            const sys = document.getElementById('crystal-system').value;
+            const b = document.getElementById('param-b');
+            const c = document.getElementById('param-c');
+            const prismCheck = document.getElementById('show-prism');
+            
+            if (sys === 'cubic') {
+                b.disabled = true; c.disabled = true;
+                prismCheck.parentElement.style.display = 'none';
+            } else if (sys === 'tetragonal') {
+                b.disabled = true; c.disabled = false;
+                prismCheck.parentElement.style.display = 'none';
+            } else if (sys === 'hexagonal') {
+                b.disabled = true; c.disabled = false;
+                prismCheck.parentElement.style.display = 'flex';
+            } else { 
+                b.disabled = false; c.disabled = false;
+                prismCheck.parentElement.style.display = 'none';
+            }
+            syncParams();
+        }
+
+        function syncParams() {
+            const sys = document.getElementById('crystal-system').value;
+            const aVal = document.getElementById('param-a').value;
+            if (sys === 'cubic') {
+                document.getElementById('param-b').value = aVal;
+                document.getElementById('param-c').value = aVal;
+            } else if (sys === 'tetragonal' || sys === 'hexagonal') {
+                document.getElementById('param-b').value = aVal;
+            }
+        }
+
+        function toFrac(v) {
+            if (Math.abs(v) < 0.005) return "0";
+            if (Math.abs(Math.abs(v) - 1) < 0.005) return v > 0 ? "1" : "-1";
+            for (let d = 2; d <= 12; d++) {
+                let n = Math.round(v * d);
+                if (Math.abs(v - n / d) < 0.005) return n + "/" + d;
+            }
+            return v.toFixed(2);
+        }
+
+        function fracToCart(u, v, w, a, b, c, gammaDeg) {
+            const gammaRad = gammaDeg * Math.PI / 180;
+            return {
+                x: a * u + b * v * Math.cos(gammaRad),
+                y: b * v * Math.sin(gammaRad),
+                z: c * w
+            };
+        }
+
+        function draw() {
+            const sys = document.getElementById('crystal-system').value;
+            const a = parseFloat(document.getElementById('param-a').value) || 1;
+            const b = parseFloat(document.getElementById('param-b').value) || 1;
+            const c = parseFloat(document.getElementById('param-c').value) || 1;
+            const h = parseFloat(document.getElementById('h').value) || 0;
+            const k = parseFloat(document.getElementById('k').value) || 0;
+            const l = parseFloat(document.getElementById('l').value) || 0;
+            const extension = parseInt(document.getElementById('extension').value);
+            const showAtoms = document.getElementById('show-atoms').checked;
+            const showPrism = document.getElementById('show-prism').checked && sys === 'hexagonal';
+            const planeColor = document.getElementById('plane-color').value;
+            const planeOpacity = parseFloat(document.getElementById('plane-opacity').value);
+            const extendPlane = document.getElementById('extend-plane').checked;
+            const planeMode = document.getElementById('plane-mode').value;
+
+            document.getElementById('family-option-container').style.display = extendPlane ? 'block' : 'none';
+
+            const gamma = (sys === 'hexagonal') ? 120 : 90;
+            const traces = [];
+            const atoms = new Set();
+
+            const range = extension === 0 ? [0] : [-1, 0, 1];
+            const addLine = (p1, p2, color, width, dash='solid') => {
+                traces.push({
+                    type: 'scatter3d', mode: 'lines',
+                    x: [p1.x, p2.x], y: [p1.y, p2.y], z: [p1.z, p2.z],
+                    line: { color: color, width: width, dash: dash },
+                    hoverinfo: 'none', showlegend: false
+                });
+            };
+
+            const registerAtom = (u, v, w) => {
+                const key = `${u.toFixed(3)},${v.toFixed(3)},${w.toFixed(3)}`;
+                if (!atoms.has(key)) {
+                    atoms.add(key);
+                    return { u, v, w };
+                }
+                return null;
+            };
+
+            const cellAlpha = (sys === 'hexagonal' && showPrism) ? 0.2 : 1.0;
+            const cellColor = `rgba(100,100,100,${cellAlpha})`; 
+
+            for (let i of range) {
+                for (let j of range) {
+                    for (let m of range) {
+                        if (extension === 0 && (i!==0 || j!==0 || m!==0)) continue;
+                        const isCenter = (i===0 && j===0 && m===0);
+                        const p000 = fracToCart(i, j, m, a, b, c, gamma);
+                        const p100 = fracToCart(i+1, j, m, a, b, c, gamma);
+                        const p010 = fracToCart(i, j+1, m, a, b, c, gamma);
+                        const p001 = fracToCart(i, j, m+1, a, b, c, gamma);
+                        const p110 = fracToCart(i+1, j+1, m, a, b, c, gamma);
+                        const p101 = fracToCart(i+1, j, m+1, a, b, c, gamma);
+                        const p011 = fracToCart(i, j+1, m+1, a, b, c, gamma);
+                        const p111 = fracToCart(i+1, j+1, m+1, a, b, c, gamma);
+
+                        if(showAtoms) {
+                            [[i,j,m], [i+1,j,m], [i,j+1,m], [i,j,m+1], [i+1,j+1,m], [i+1,j,m+1], [i,j+1,m+1], [i+1,j+1,m+1]].forEach(p => registerAtom(p[0], p[1], p[2]));
+                        }
+
+                        let drawBox = true, boxStyle = 'solid', boxWidth = 2;
+                        if (sys === 'hexagonal' && showPrism) {
+                             if(isCenter) { boxStyle = 'dashdot'; boxWidth = 2; }
+                             else { drawBox = false; }
+                        }
+
+                        if (drawBox) {
+                            addLine(p000, p100, cellColor, boxWidth, boxStyle);
+                            addLine(p000, p010, cellColor, boxWidth, boxStyle);
+                            addLine(p100, p110, cellColor, boxWidth, boxStyle);
+                            addLine(p010, p110, cellColor, boxWidth, boxStyle);
+                            addLine(p001, p101, cellColor, boxWidth, boxStyle);
+                            addLine(p001, p011, cellColor, boxWidth, boxStyle);
+                            addLine(p101, p111, cellColor, boxWidth, boxStyle);
+                            addLine(p011, p111, cellColor, boxWidth, boxStyle);
+                            addLine(p000, p001, cellColor, boxWidth, boxStyle);
+                            addLine(p100, p101, cellColor, boxWidth, boxStyle);
+                            addLine(p010, p011, cellColor, boxWidth, boxStyle);
+                            addLine(p110, p111, cellColor, boxWidth, boxStyle);
+                        }
+
+                        if (isCenter) {
+                            const origin = fracToCart(0,0,0, a,b,c, gamma);
+                            const axA = fracToCart(1.2, 0, 0, a,b,c, gamma);
+                            const axB = fracToCart(0, 1.2, 0, a,b,c, gamma);
+                            const axC = fracToCart(0, 0, 1.2, a,b,c, gamma);
+                            traces.push({ type: 'scatter3d', mode: 'lines+text', x: [origin.x, axA.x], y: [origin.y, axA.y], z: [origin.z, axA.z], line: { color: 'red', width: 10 }, text: ['', 'a'], textfont: {size:16, color:'red', weight:'bold'}, hoverinfo: 'none', showlegend: false });
+                            traces.push({ type: 'scatter3d', mode: 'lines+text', x: [origin.x, axB.x], y: [origin.y, axB.y], z: [origin.z, axB.z], line: { color: '#00cc00', width: 10 }, text: ['', 'b'], textfont: {size:16, color:'green', weight:'bold'}, hoverinfo: 'none', showlegend: false });
+                            traces.push({ type: 'scatter3d', mode: 'lines+text', x: [origin.x, axC.x], y: [origin.y, axC.y], z: [origin.z, axC.z], line: { color: 'blue', width: 10 }, text: ['', 'c'], textfont: {size:16, color:'blue', weight:'bold'}, hoverinfo: 'none', showlegend: false });
+                        }
+                    }
+                }
+            }
+
+            if (sys === 'hexagonal' && showPrism) {
+                const hexCoords = [[1, 0], [1, 1], [0, 1], [-1, 0], [-1, -1], [0, -1]];
+                const zLevels = extension === 0 ? [0, 1] : [-1, 0, 1, 2];
+                zLevels.forEach(zVal => {
+                    for(let i=0; i<6; i++) {
+                        const start = hexCoords[i], end = hexCoords[(i+1)%6];
+                        const p1 = fracToCart(start[0], start[1], zVal, a, b, c, gamma), p2 = fracToCart(end[0], end[1], zVal, a, b, c, gamma);
+                        addLine(p1, p2, '#444', 4);
+                        if (showAtoms) registerAtom(start[0], start[1], zVal);
+                    }
+                });
+                const zMin = zLevels[0], zMax = zLevels[zLevels.length-1];
+                hexCoords.forEach(coord => {
+                    const pBot = fracToCart(coord[0], coord[1], zMin, a, b, c, gamma), pTop = fracToCart(coord[0], coord[1], zMax, a, b, c, gamma);
+                    addLine(pBot, pTop, '#444', 4);
+                });
+                zLevels.forEach(z => { if(showAtoms) registerAtom(0,0,z); });
+            }
+
+            if (showAtoms && atoms.size > 0) {
+                const atomArr = Array.from(atoms).map(k => { const parts = k.split(','); return {u: parseFloat(parts[0]), v: parseFloat(parts[1]), w: parseFloat(parts[2])}; });
+                const ax = [], ay = [], az = [], aHoverText = [];
+                atomArr.forEach(at => { 
+                    const p = fracToCart(at.u, at.v, at.w, a, b, c, gamma); 
+                    ax.push(p.x); ay.push(p.y); az.push(p.z); 
+                    aHoverText.push(`Coord. Fraccionaria: (${toFrac(at.u)}, ${toFrac(at.v)}, ${toFrac(at.w)})`); 
+                });
+                traces.push({ 
+                    type: 'scatter3d', mode: 'markers', x: ax, y: ay, z: az, 
+                    hovertext: aHoverText, hoverinfo: 'text',
+                    marker: { size: 8, color: '#2c3e50', symbol: 'circle', line: {color: 'white', width: 1}, opacity: 1 }, 
+                    name: 'Átomos'
+                });
+            }
+
+            const statusDiv = document.getElementById('status-msg');
+            let planeDrawn = false;
+            const dValues = [];
+
+            if (extendPlane && planeMode === 'family') {
+                for(let d=-10; d<=10; d++) {
+                    if (calculateIntersections(h, k, l, -1.05, 2.05, d).length >= 3) dValues.push(d);
+                }
+            } else {
+                const candidates = [1, 0, -1, 2, -2, 3, -3];
+                for (let d of candidates) {
+                    if (calculateIntersections(h, k, l, -1.05, 2.05, d).length >= 3) {
+                        dValues.push(d); break;
+                    }
+                }
+            }
+
+            const pLimitMin = extendPlane ? -1.05 : -0.05;
+            const pLimitMax = extendPlane ? 2.05 : 1.05;
+
+            dValues.forEach(dVal => {
+                const intersections = calculateIntersections(h, k, l, pLimitMin, pLimitMax, dVal);
+                if (intersections.length >= 3) {
+                    planeDrawn = true;
+                    const poly = intersections.map(p => fracToCart(p[0], p[1], p[2], a, b, c, gamma));
+                    const px = poly.map(p=>p.x), py = poly.map(p=>p.y), pz = poly.map(p=>p.z);
+
+                    traces.push({ 
+                        type: 'mesh3d', x: px, y: py, z: pz, 
+                        color: planeColor, opacity: planeOpacity, 
+                        alphahull: 0, flatshading: true, showlegend: false 
+                    });
+                    
+                    const borderX = [...px, px[0]], borderY = [...py, py[0]], borderZ = [...pz, pz[0]];
+                    traces.push({ type: 'scatter3d', mode: 'lines', x: borderX, y: borderY, z: borderZ, line: { color: planeColor, width: 3 }, hoverinfo: 'none' });
+                }
+            });
+
+            statusDiv.innerHTML = planeDrawn ? `✅ Plano (${h} ${k} ${l}) dibujado.` : `<span style="color:orange">⚠ Plano no visible.</span>`;
+            const layout = { 
+                margin: {l:0, r:0, b:0, t:0}, 
+                hovermode: 'closest',
+                scene: { 
+                    aspectmode: 'data', 
+                    xaxis: { visible: false }, yaxis: { visible: false }, zaxis: { visible: false }, 
+                    camera: { eye: {x: 1.8, y: 0.5, z: 1.2} } 
+                }, 
+                showlegend: false 
+            };
+            Plotly.newPlot('plotDiv', traces, layout, {displayModeBar: true});
+        }
+
+        function calculateIntersections(h, k, l, minB, maxB, dVal) {
+            if (h===0 && k===0 && l===0) return [];
+            const pts = [];
+            const edges = [];
+            const bounds = [minB, maxB];
+            for(let a of bounds) for(let b of bounds) {
+                edges.push({s:[a,b,minB], e:[a,b,maxB]});
+                edges.push({s:[a,minB,b], e:[a,maxB,b]});
+                edges.push({s:[minB,a,b], e:[maxB,a,b]});
+            }
+            edges.forEach(edge => {
+                const u0=edge.s[0], v0=edge.s[1], w0=edge.s[2], du=edge.e[0]-u0, dv=edge.e[1]-v0, dw=edge.e[2]-w0;
+                const denom = h*du + k*dv + l*dw;
+                const num = dVal - (h*u0 + k*v0 + l*w0);
+                if (Math.abs(denom) > 1e-9) {
+                    const t = num / denom;
+                    if (t >= -0.001 && t <= 1.001) pts.push([u0 + t*du, v0 + t*dv, w0 + t*dw]);
+                }
+            });
+            const uniq = [];
+            pts.forEach(p => { if (!uniq.some(x => Math.sqrt((x[0]-p[0])**2+(x[1]-p[1])**2+(x[2]-p[2])**2) < 0.001)) uniq.push(p); });
+            if (uniq.length > 2) {
+                const c = [0,0,0]; uniq.forEach(p => {c[0]+=p[0]; c[1]+=p[1]; c[2]+=p[2]});
+                c[0]/=uniq.length; c[1]/=uniq.length; c[2]/=uniq.length;
+                const N = [h,k,l], A = [uniq[0][0]-c[0], uniq[0][1]-c[1], uniq[0][2]-c[2]];
+                const B = [N[1]*A[2]-N[2]*A[1], N[2]*A[0]-N[0]*A[2], N[0]*A[1]-N[1]*A[0]];
+                uniq.sort((a, b) => {
+                    const va = [a[0]-c[0], a[1]-c[1], a[2]-c[2]], vb = [b[0]-c[0], b[1]-c[1], b[2]-c[2]];
+                    return Math.atan2(va[0]*B[0]+va[1]*B[1]+va[2]*B[2], va[0]*A[0]+va[1]*A[1]+va[2]*A[2]) - Math.atan2(vb[0]*B[0]+vb[1]*B[1]+vb[2]*B[2], vb[0]*A[0]+vb[1]*A[1]+vb[2]*A[2]);
+                });
+            }
+            return uniq;
+        }
+
+        function toggleCamera() { Plotly.relayout('plotDiv', {'scene.camera.eye': {x: 1.8, y: 0.5, z: 1.2}}); }
+    </script>
+</body>
+</html>

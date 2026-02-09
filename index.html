@@ -1,0 +1,463 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Visualizador Cristalográfico</title>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        body {
+            background: linear-gradient(135deg, #1a2980, #26d0ce);
+            color: #333;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow-x: hidden;
+        }
+
+        .header {
+            background: rgba(255, 255, 255, 0.95);
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.1);
+            padding: 25px 40px;
+            text-align: center;
+            border-bottom: 4px solid #2c3e50;
+            backdrop-filter: blur(10px);
+        }
+
+        .header h1 {
+            color: #2c3e50;
+            font-size: 2.8rem;
+            margin-bottom: 10px;
+            font-weight: 700;
+            letter-spacing: 1px;
+            text-transform: uppercase;
+            background: linear-gradient(90deg, #1a2980, #26d0ce);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .header h2 {
+            color: #3498db;
+            font-size: 1.4rem;
+            font-weight: 400;
+            margin-bottom: 5px;
+            letter-spacing: 0.5px;
+        }
+
+        .header p {
+            color: #7f8c8d;
+            font-size: 1rem;
+            max-width: 800px;
+            margin: 10px auto 0;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1200px;
+            margin: 40px auto;
+            padding: 0 20px;
+            flex: 1;
+        }
+
+        .main-title {
+            text-align: center;
+            color: white;
+            margin-bottom: 50px;
+            text-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+        }
+
+        .main-title h3 {
+            font-size: 2.2rem;
+            font-weight: 600;
+            margin-bottom: 15px;
+        }
+
+        .main-title p {
+            font-size: 1.1rem;
+            opacity: 0.9;
+            max-width: 700px;
+            margin: 0 auto;
+        }
+
+        .tools-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(500px, 1fr));
+            gap: 40px;
+            margin-bottom: 60px;
+        }
+
+        .tool-card {
+            background: white;
+            border-radius: 15px;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.15);
+            transition: all 0.3s ease;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .tool-card:hover {
+            transform: translateY(-10px);
+            box-shadow: 0 15px 35px rgba(0, 0, 0, 0.2);
+        }
+
+        .card-header {
+            background: linear-gradient(135deg, #2c3e50, #34495e);
+            color: white;
+            padding: 25px;
+            text-align: center;
+            border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+        }
+
+        .card-header h4 {
+            font-size: 1.8rem;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .card-header p {
+            font-size: 1rem;
+            opacity: 0.9;
+        }
+
+        .card-content {
+            padding: 30px;
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .card-description {
+            margin-bottom: 25px;
+            font-size: 1.05rem;
+            line-height: 1.6;
+            color: #555;
+            flex: 1;
+        }
+
+        .features {
+            margin-bottom: 25px;
+        }
+
+        .features h5 {
+            font-size: 1.1rem;
+            color: #2c3e50;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .features ul {
+            list-style-type: none;
+            padding-left: 0;
+        }
+
+        .features li {
+            padding: 8px 0;
+            padding-left: 28px;
+            position: relative;
+            color: #555;
+        }
+
+        .features li:before {
+            content: "✓";
+            position: absolute;
+            left: 0;
+            color: #27ae60;
+            font-weight: bold;
+        }
+
+        .card-actions {
+            text-align: center;
+            margin-top: auto;
+        }
+
+        .btn {
+            display: inline-block;
+            background: linear-gradient(135deg, #3498db, #2980b9);
+            color: white;
+            padding: 15px 35px;
+            border-radius: 50px;
+            text-decoration: none;
+            font-size: 1.1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            border: none;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(52, 152, 219, 0.3);
+            letter-spacing: 0.5px;
+        }
+
+        .btn:hover {
+            background: linear-gradient(135deg, #2980b9, #1c5a7a);
+            transform: translateY(-3px);
+            box-shadow: 0 7px 20px rgba(52, 152, 219, 0.4);
+        }
+
+        .btn i {
+            margin-right: 10px;
+        }
+
+        .btn-secondary {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            box-shadow: 0 4px 15px rgba(46, 204, 113, 0.3);
+        }
+
+        .btn-secondary:hover {
+            background: linear-gradient(135deg, #27ae60, #1e8449);
+            box-shadow: 0 7px 20px rgba(46, 204, 113, 0.4);
+        }
+
+        .footer {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 30px 40px;
+            text-align: center;
+            border-top: 1px solid #eee;
+            margin-top: auto;
+            backdrop-filter: blur(10px);
+        }
+
+        .footer-content {
+            max-width: 800px;
+            margin: 0 auto;
+        }
+
+        .footer h4 {
+            color: #2c3e50;
+            font-size: 1.4rem;
+            margin-bottom: 10px;
+            font-weight: 600;
+        }
+
+        .footer p {
+            color: #7f8c8d;
+            font-size: 1rem;
+            line-height: 1.5;
+            margin-bottom: 5px;
+        }
+
+        .footer .institution {
+            color: #3498db;
+            font-weight: 600;
+        }
+
+        .info-section {
+            background: rgba(255, 255, 255, 0.9);
+            border-radius: 15px;
+            padding: 30px;
+            margin-top: 40px;
+            box-shadow: 0 5px 20px rgba(0, 0, 0, 0.08);
+        }
+
+        .info-section h4 {
+            color: #2c3e50;
+            font-size: 1.5rem;
+            margin-bottom: 20px;
+            text-align: center;
+            font-weight: 600;
+        }
+
+        .info-section p {
+            color: #555;
+            line-height: 1.6;
+            margin-bottom: 15px;
+            font-size: 1.05rem;
+        }
+
+        .info-section ul {
+            margin-left: 20px;
+            color: #555;
+            line-height: 1.6;
+        }
+
+        .info-section li {
+            margin-bottom: 8px;
+        }
+
+        /* Responsive */
+        @media (max-width: 1100px) {
+            .tools-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        @media (max-width: 768px) {
+            .header h1 {
+                font-size: 2.2rem;
+            }
+            
+            .header h2 {
+                font-size: 1.2rem;
+            }
+            
+            .main-title h3 {
+                font-size: 1.8rem;
+            }
+            
+            .tools-grid {
+                grid-template-columns: 1fr;
+                gap: 30px;
+            }
+            
+            .card-header {
+                padding: 20px;
+            }
+            
+            .card-header h4 {
+                font-size: 1.6rem;
+            }
+            
+            .btn {
+                padding: 14px 30px;
+                font-size: 1rem;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .header {
+                padding: 20px;
+            }
+            
+            .container {
+                padding: 0 15px;
+            }
+            
+            .card-content {
+                padding: 20px;
+            }
+        }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <h1>Visualizador Cristalográfico</h1>
+        <h2>Herramientas Interactivas para el Estudio de Estructuras Cristalinas</h2>
+        <p>Visualización avanzada de planos y direcciones cristalográficas con sistemas 2D y 3D</p>
+    </div>
+
+    <div class="container">
+        <div class="main-title">
+            <h3>Selecciona una herramienta para comenzar</h3>
+            <p>Dos herramientas especializadas para el análisis cristalográfico en diferentes dimensiones</p>
+        </div>
+
+        <div class="tools-grid">
+            <!-- Tarjeta para Planos -->
+            <div class="tool-card">
+                <div class="card-header">
+                    <h4>Visualizador de Planos</h4>
+                    <p>Análisis de planos cristalográficos (hkl)</p>
+                </div>
+                <div class="card-content">
+                    <div class="card-description">
+                        <p>Herramienta interactiva para visualizar planos cristalográficos en diferentes sistemas de cristales. Permite definir índices de Miller (hkl), ajustar parámetros de celda y explorar la geometría de planos en estructuras cristalinas.</p>
+                    </div>
+                    
+                    <div class="features">
+                        <h5>Características principales:</h5>
+                        <ul>
+                            <li>Sistemas cristalinos: cúbico, tetragonal, ortorrómbico, hexagonal</li>
+                            <li>Visualización 3D interactiva con rotación libre</li>
+                            <li>Control de parámetros de red (a, b, c)</li>
+                            <li>Modos de visualización: plano único o familia de planos</li>
+                            <li>Interacción con átomos y coordenadas fraccionarias</li>
+                            <li>Personalización de colores y transparencia</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="card-actions">
+                        <a href="planos_vf.html" class="btn">
+                            <i class="fas fa-cube"></i> Abrir Visualizador de Planos
+                        </a>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Tarjeta para Direcciones -->
+            <div class="tool-card">
+                <div class="card-header">
+                    <h4>Visualizador de Direcciones</h4>
+                    <p>Redes de Bravais y direcciones cristalográficas</p>
+                </div>
+                <div class="card-content">
+                    <div class="card-description">
+                        <p>Explorador completo de redes de Bravais en 2D y 3D con generación de direcciones cristalográficas. Incluye calculadora hexagonal para conversión entre sistemas de 3 y 4 índices y visualización de direcciones equivalentes.</p>
+                    </div>
+                    
+                    <div class="features">
+                        <h5>Características principales:</h5>
+                        <ul>
+                            <li>14 redes de Bravais 3D y 5 redes 2D</li>
+                            <li>Interfaz de cambio rápido entre 2D y 3D</li>
+                            <li>Generador de direcciones cristalográficas [uvw]</li>
+                            <li>Calculadora hexagonal (3↔4 índices)</li>
+                            <li>Visualización de direcciones equivalentes</li>
+                            <li>Control de rotación por ejes cristalográficos</li>
+                            <li>Modos de interacción: rotación y desplazamiento</li>
+                        </ul>
+                    </div>
+                    
+                    <div class="card-actions">
+                        <a href="direcciones_vf.html" class="btn btn-secondary">
+                            <i class="fas fa-sitemap"></i> Abrir Visualizador de Direcciones
+                        </a>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="info-section">
+            <h4>Acerca de estas herramientas</h4>
+            <p>Estas aplicaciones han sido desarrolladas para facilitar la comprensión de conceptos fundamentales en cristalografía. Permiten visualizar de manera interactiva las relaciones geométricas en estructuras cristalinas, lo que resulta especialmente útil para estudiantes e investigadores en ciencias de materiales, química y física del estado sólido.</p>
+            
+            <p><strong>Instrucciones de uso:</strong></p>
+            <ul>
+                <li>Selecciona una herramienta haciendo clic en el botón correspondiente</li>
+                <li>Utiliza los controles interactivos para ajustar parámetros</li>
+                <li>En la visualización 3D, arrastra con el ratón para rotar y usa la rueda para hacer zoom</li>
+                <li>Experimenta con diferentes índices y sistemas cristalinos</li>
+                <li>Para volver a esta página, usa el botón "Inicio" en cada herramienta o el navegador</li>
+            </ul>
+        </div>
+    </div>
+
+    <div class="footer">
+        <div class="footer-content">
+            <h4>Visualizador Cristalográfico</h4>
+            <p><span class="institution">Dr. José María Martínez Blanes</span></p>
+            <p>Departamento de Química Inorgánica</p>
+            <p>Universidad de Sevilla</p>
+        </div>
+    </div>
+
+    <script>
+        // Añadir botones de retorno a las aplicaciones existentes
+        document.addEventListener('DOMContentLoaded', function() {
+            // Este código se ejecutará cuando la página principal esté cargada
+            console.log('Página principal de herramientas cristalográficas cargada');
+            
+            // Verificar que los archivos existen
+            const files = ['planos_vf.html', 'direcciones_vf.html'];
+            files.forEach(file => {
+                fetch(file)
+                    .then(response => {
+                        if (!response.ok) {
+                            console.warn(`Archivo ${file} no encontrado. Asegúrate de que esté en la misma carpeta.`);
+                        }
+                    })
+                    .catch(error => {
+                        console.warn(`Error al verificar ${file}:`, error);
+                    });
+            });
+        });
+    </script>
+</body>
+</html>
